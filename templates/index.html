@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Calculator Agent</title></head>
+<body>
+<h1>Calculator Agent</h1>
+<form method="post" action="/">
+<label for="question">Your question:</label><br>
+<textarea id="question" name="question" rows="4" cols="60" placeholder="What is 15% of 240?">{{ question }}</textarea><br>
+<button type="submit">Calculate</button>
+</form>
+{% if answer is not none %}<h2>Answer</h2><p role="status">{{ answer }}</p>{% endif %}
+</body></html>
