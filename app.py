@@ -53,6 +53,19 @@ def get_interpreter():
     temperature=0, timeout=20, max_retries=1)
     return llm.with_structured_output(MathInterpretation)
 
+def is_calculation_restricted(text: str) -> bool:
+    patterns = [
+        r"\bdon't\s+calculate\b",
+        r"\bdo\s+not\s+calculate\b",
+        r"\bdont\s+calculate\b",
+        r"\bdon't\s+solve\b",
+        r"\bdo\s+not\s+solve\b",
+        r"\bdont\s+solve\b",
+        r"\bwithout\s+calculating\b",
+        r"\bwithout\s+solving\b"
+    ]
+
+    return any(re.search(pattern, text, re.I) for pattern in patterns)
 def answer_question(question: str) -> str:
     question = question.strip()
     if not question:
@@ -61,12 +74,34 @@ def answer_question(question: str) -> str:
         return "I can't help with that. Please enter a basic math question, not code."
     try:
         parsed = get_interpreter().invoke([
-        ("system",INSTRUCTIONS +
-        "Translate plain-English basic arithmetic into an expression; do not calculate. "
-        "Supported: add, subtract, multiply, divide, powers, percentages and parentheses. "
-        "For X percent of Y, return (X / 100) * Y. No algebra, calculus, graphs, code, or unrelated tasks. "
-        "For out-of-scope requests set is_math=false. For division by zero, return the expression."),
-        ("human", question)
+        ("system", INSTRUCTIONS +
+"""
+Translate the user's mathematical question into a valid mathematical expression.
+Do not calculate the result yourself.
+
+Support all mathematical operations and functions defined in INSTRUCTIONS, including:
+- Addition, subtraction, multiplication and division.
+- Powers and exponentiation.
+- Percentages.
+- Parentheses.
+- Square roots using sqrt().
+- Base-10 logarithms using log10().
+- Natural logarithms using ln().
+- Logarithms with specified bases using log(number, base).
+
+For X percent of Y, return (X / 100) * Y.
+
+IMPORTANT:
+1. Accept both direct mathematical expressions and natural-language math questions.
+2. Use only supported mathematical operations and functions.
+3. Return only the mathematical expression in the expression field.
+4. Never calculate the result yourself.
+5. Do not invent missing numbers or operations.
+6. Set is_math=false for algebra, calculus, graphing, programming, unsupported mathematics, or unrelated requests.
+7. For division by zero, return the expression so the calculator can handle the error.
+8. For unclear mathematical questions, ask the user to clarify.
+"""),
+("human", question)
         ])
     except Exception as exc:
         return f"Sorry, the language model is unavailable or returned an error: {exc}"
@@ -101,8 +136,8 @@ async def submit(request: Request, question: str = Form(default="")):
     )
 
 def open_browser():
-    webbrowser.open("http://127.0.0.1:8003")
+    webbrowser.open("http://127.0.0.1:8004")
 
 if __name__ == "__main__":
     threading.Timer(1.2, open_browser).start()
-    uvicorn.run("app:app", host="127.0.0.1", port=8003, reload=False)
+    uvicorn.run("app:app", host="127.0.0.1", port=8004, reload=False)
