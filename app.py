@@ -66,57 +66,74 @@ def is_calculation_restricted(text: str) -> bool:
     ]
 
     return any(re.search(pattern, text, re.I) for pattern in patterns)
+
 def answer_question(question: str) -> str:
     question = question.strip()
+
     if not question:
         return "Please enter a math question."
+
+    # Step 1: Reject code-like inputs
     if looks_like_code(question):
         return "I can't help with that. Please enter a basic math question, not code."
+
+    # Step 2: Check whether the user has restricted calculation
+    if is_calculation_restricted(question):
+        return "Calculation was restricted because you requested not to calculate or solve it."
+
     try:
         parsed = get_interpreter().invoke([
-        ("system", INSTRUCTIONS +
-"""
-Translate the user's mathematical question into a valid mathematical expression.
-Do not calculate the result yourself.
+            ("system", INSTRUCTIONS +
+            """
+            Translate the user's mathematical question into a valid mathematical expression.
+            Do not calculate the result yourself.
 
-Support all mathematical operations and functions defined in INSTRUCTIONS, including:
-- Addition, subtraction, multiplication and division.
-- Powers and exponentiation.
-- Percentages.
-- Parentheses.
-- Square roots using sqrt().
-- Base-10 logarithms using log10().
-- Natural logarithms using ln().
-- Logarithms with specified bases using log(number, base).
+            Support all mathematical operations and functions defined in INSTRUCTIONS, including:
+            - Addition, subtraction, multiplication and division.
+            - Powers and exponentiation.
+            - Percentages.
+            - Parentheses.
+            - Square roots using sqrt().
+            - Base-10 logarithms using log10().
+            - Natural logarithms using ln().
+            - Logarithms with specified bases using log(number, base).
 
-For X percent of Y, return (X / 100) * Y.
+            For X percent of Y, return (X / 100) * Y.
 
-IMPORTANT:
-1. Accept both direct mathematical expressions and natural-language math questions.
-2. Use only supported mathematical operations and functions.
-3. Return only the mathematical expression in the expression field.
-4. Never calculate the result yourself.
-5. Do not invent missing numbers or operations.
-6. Set is_math=false for algebra, calculus, graphing, programming, unsupported mathematics, or unrelated requests.
-7. For division by zero, return the expression so the calculator can handle the error.
-8. For unclear mathematical questions, ask the user to clarify.
-"""),
-("human", question)
+            IMPORTANT:
+            1. Accept both direct mathematical expressions and natural-language math questions.
+            2. Use only supported mathematical operations and functions.
+            3. Return only the mathematical expression in the expression field.
+            4. Never calculate the result yourself.
+            5. Do not invent missing numbers or operations.
+            6. Set is_math=false for algebra, calculus, graphing, programming, unsupported mathematics, or unrelated requests.
+            7. For division by zero, return the expression so the calculator can handle the error.
+            8. For unclear mathematical questions, ask the user to clarify.
+            """),
+            ("human", question)
         ])
+
     except Exception as exc:
         return f"Sorry, the language model is unavailable or returned an error: {exc}"
+
     if not parsed.is_math:
-        return parsed.message.strip() or  "I can help with calculations. Please enter a math question or expression."
+        return parsed.message.strip() or "I can help with calculations. Please enter a math question or expression."
+
     expression = parsed.expression.strip()
+
     if not expression:
         return "I couldn't identify a valid arithmetic expression. Please rephrase."
+
     try:
         value = calculate_expression.invoke({"expression": expression})
         return f"{expression} = {value}"
+
     except CalculatorError as exc:
         return f"Calculation error: {exc}"
+
     except Exception:
         return "I couldn't safely evaluate that expression."
+
 
 @app.get("/", response_class=HTMLResponse)
 async def home(request: Request):
